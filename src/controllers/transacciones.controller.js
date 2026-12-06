@@ -103,31 +103,30 @@ async function crear(req, res) {
     });
 
     const creada = await Transaccion.findByPk(tx.id, { include });
-    const advertencia = await verificarLimite(targetId, tipo, Number(monto), fechaTransaccion);
+    const advertencia = await verificarLimite(targetId, fechaTransaccion);
     res.status(201).json({ transaccion: creada, advertencia });
   } catch (error) {
     serverError(res, error);
   }
 }
 
-async function verificarLimite(usuarioId, tipo, montoNuevo, fechaTransaccion) {
+async function verificarLimite(usuarioId, fechaTransaccion) {
   try {
     const usuario = await Usuario.findByPk(usuarioId);
     if (!usuario || !usuario.limiteEgresos) return null;
-    const [anio, mes] = String(fechaTransaccion).split('-').map(Number);
-    const inicio = new Date(anio, mes - 1, 1);
-    const fin = new Date(anio, mes, 1);
+    const inicio = `${fechaTransaccion.slice(0, 7)}-01`;
+    const fin = new Date(`${inicio}T00:00:00Z`);
+    fin.setUTCMonth(fin.getUTCMonth() + 1);
     const txs = await Transaccion.findAll({
       where: {
         usuarioId,
         tipo: 'EGRESO',
         estado: 'ACTIVO',
-        fechaTransaccion: { [Op.gte]: inicio, [Op.lt]: fin },
+        fechaTransaccion: { [Op.gte]: inicio, [Op.lt]: fin.toISOString().slice(0, 10) },
       },
     });
     let total = 0;
     for (const t of txs) total += Number(t.monto);
-    if (tipo === 'EGRESO') total += montoNuevo;
     const limite = Number(usuario.limiteEgresos);
     if (total > limite) {
       return {

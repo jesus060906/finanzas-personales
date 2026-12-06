@@ -204,7 +204,7 @@ describe('Límite mensual de egresos', () => {
     });
     expect(res.status).toBe(201);
     expect(res.body.advertencia).toMatchObject({ tipo: 'LIMITE_EXCEDIDO' });
-    expect(res.body.advertencia.total).toBeGreaterThanOrEqual(16000);
+    expect(res.body.advertencia.total).toBe(16000);
   });
 
   it('no alerta si el mes está dentro del límite', async () => {
@@ -213,7 +213,7 @@ describe('Límite mensual de egresos', () => {
       tipo: 'EGRESO',
       egresoId: data.egreso.id,
       fechaTransaccion: hoy,
-      monto: 2000,
+      monto: 9000,
     });
     expect(res.status).toBe(201);
     expect(res.body.advertencia).toBeNull();

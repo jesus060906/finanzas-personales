@@ -3,13 +3,18 @@
 const app = require('./app');
 const { sequelize } = require('./models');
 const { seed } = require('./seed');
+const { prepararAdministrador } = require('./admin-inicial');
 
 const PORT = process.env.PORT || 3000;
 
 async function iniciar() {
   await sequelize.authenticate();
   await sequelize.sync({ alter: false });
-  await seed();
+  if (process.env.NODE_ENV === 'production') {
+    await prepararAdministrador();
+  } else {
+    await seed();
+  }
   app.listen(PORT, () => {
     console.log(`Sistema de Finanzas Personales corriendo en http://localhost:${PORT}`);
   });

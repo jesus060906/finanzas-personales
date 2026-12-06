@@ -47,16 +47,13 @@ frontend, sin framework ni paso de build.
 
 ## Instalación
 
-```bash
-# 1. Instalar dependencias
+```powershell
 npm install
-
-# 2. Crear el archivo de entorno
-cp .env.example .env      # en Windows: copy .env.example .env
-
-# 3. Arrancar
+Copy-Item .env.example .env
 npm start
 ```
+
+En macOS o Linux, usa `cp .env.example .env` para copiar la configuración.
 
 Abre **http://localhost:3000**
 
@@ -65,8 +62,8 @@ primera vez: 4 usuarios de demostración, 15 transacciones y 2 cortes. No hay
 nada que configurar.
 
 > **No es obligatorio definir `SESSION_SECRET` para desarrollo**, la app usa un
-> valor local por defecto. Pero en producción es **obligatorio**: si falta, el
-> servidor se niega a arrancar a propósito.
+> valor local por defecto. En producción define un secreto aleatorio de al menos
+> 32 caracteres en el entorno del servidor.
 
 ### Scripts disponibles
 
@@ -109,7 +106,7 @@ y ajústalas si necesitas.
 |---|---|---|
 | `DB_DIALECT` | `sqlite` | `sqlite` o `mysql` |
 | `DB_STORAGE` | `data/finanzas.db` | Ruta del archivo SQLite |
-| `SESSION_SECRET` | *(valor local de desarrollo)* | **Obligatoria en producción** |
+| `SESSION_SECRET` | *(valor local de desarrollo)* | **Obligatoria en producción**, mínimo 32 caracteres |
 | `PORT` | `3000` | Puerto del servidor |
 
 Para MySQL:
@@ -124,7 +121,38 @@ DB_PASSWORD=
 DB_TIMEZONE=-04:00
 ```
 
-Si vienes de SQLite, `npm run migrate:sqlite-mysql` te lleva los datos.
+Para pasar de SQLite a MySQL, respalda la base de origen, configura el destino
+MySQL y usa una base de destino vacía. Ejecuta
+`npm run migrate:sqlite-mysql -- --desde data/finanzas.db`. El comando copia las
+tablas de finanzas y contabilidad y verifica los conteos. Si el archivo es
+anterior al módulo contable, copia las tablas de esa versión.
+
+## Despliegue
+
+Despliega el frontend y la API juntos en un servicio web con Node.js 22.
+Configura `npm install --omit=dev` para instalar, `npm start` para arrancar y
+`NODE_ENV=production`. GitHub Pages aloja archivos estáticos y la API requiere
+un servidor Node.js.
+
+- Habilita HTTPS. El proxy que termina TLS debe pasar
+  `X-Forwarded-Proto: https`. Express confía en un salto de proxy. Restringe
+  el acceso directo al puerto de Node.
+- Define `SESSION_SECRET` en los secretos del servicio. Puedes generar uno con
+  `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+  Conserva el mismo secreto entre reinicios para mantener las sesiones activas.
+- Si la base todavía no tiene administrador activo, define
+  `ADMIN_INICIAL_IDENTIFICADOR` con su cédula o RNC y
+  `ADMIN_INICIAL_PASSWORD` con una contraseña de 16 a 72 bytes. Retira ambas
+  variables después del primer arranque. Si importas una base de desarrollo,
+  desactiva las cuentas de demostración antes de publicar la app.
+- Para SQLite, usa una sola instancia y apunta `DB_STORAGE` a una ruta absoluta
+  en un volumen persistente y escribible. Para MySQL, configura la conexión en
+  el entorno. Las sesiones se guardan en la misma base de datos.
+- Programa respaldos periódicos y prueba una restauración en una base separada.
+  Si usas SQLite, toma una copia consistente con la herramienta de respaldo
+  de SQLite o detén la aplicación antes de copiar el archivo.
+- Comprueba el login en la URL HTTPS y crea los catálogos que necesites. Las
+  variables de producción se leen del entorno del servicio.
 
 ---
 

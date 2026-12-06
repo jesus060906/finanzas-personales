@@ -42,15 +42,16 @@ que aceptan datos de usuarios:
 ## Medidas implementadas
 
 - Contraseñas con **bcrypt**, nunca en texto plano
-- Sesiones en servidor con cookie `httpOnly` y `sameSite`
+- Sesiones en servidor con cookie `httpOnly` y `sameSite`. En producción se
+  guardan en la base de datos y la cookie exige HTTPS.
 - **Helmet** para cabeceras de seguridad
 - **Rate limiting** con `express-rate-limit` en registro y login (30 intentos
   por 15 minutos, configurable con `AUTH_MAX_ATTEMPTS`)
 - Autorización por rol validada **en el servidor** en cada endpoint, no solo en
   la interfaz
 - Validación de cédulas y RNC por dígito verificador
-- `.env` fuera del control de versiones; `SESSION_SECRET` es **obligatorio** en
-  producción y el servidor se niega a arrancar sin él
+- `.env` fuera del control de versiones. En producción se exige un
+  `SESSION_SECRET` de al menos 32 caracteres y se omite la siembra de demostración.
 - Salida de imágenes: el JSON de error del servidor no expone trazas de pila
   (`res.status(500).json({ error: 'Error interno del servidor.' })`)
 
