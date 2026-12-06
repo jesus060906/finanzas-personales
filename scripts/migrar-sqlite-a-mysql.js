@@ -16,6 +16,7 @@
  */
 
 require('dotenv').config();
+const fs = require('fs');
 const path = require('path');
 const { Sequelize, QueryTypes } = require('sequelize');
 const modelos = require('../src/models');
@@ -25,7 +26,7 @@ const ARG_DESDE = process.argv.indexOf('--desde');
 const SOURCE = ARG_DESDE >= 0 ? path.resolve(process.argv[ARG_DESDE + 1] || 'data/finanzas.db')
   : path.resolve(__dirname, '..', 'data', 'finanzas.db');
 
-const ORDEN = [
+const TABLAS_BASE = [
   'tipos_egresos',
   'tipos_ingresos',
   'renglones',
@@ -36,6 +37,7 @@ const ORDEN = [
   'transacciones',
   'cortes',
 ];
+const TABLAS_CONTABLES = ['cuentas_contables', 'periodos_contables', 'asientos_contables', 'asiento_lineas'];
 
 function modeloDeTabla(tabla) {
   const mapa = {
@@ -48,6 +50,10 @@ function modeloDeTabla(tabla) {
     usuarios: modelos.Usuario,
     transacciones: modelos.Transaccion,
     cortes: modelos.Corte,
+    cuentas_contables: modelos.CuentaContable,
+    periodos_contables: modelos.PeriodoContable,
+    asientos_contables: modelos.AsientoContable,
+    asiento_lineas: modelos.AsientoLinea,
   };
   return mapa[tabla];
 }
@@ -83,6 +89,10 @@ async function main() {
     process.exit(1);
   }
 
+  if (!fs.existsSync(SOURCE) || !fs.statSync(SOURCE).isFile()) {
+    throw new Error(`El archivo SQLite de origen no existe: ${SOURCE}`);
+  }
+
   const origen = new Sequelize({ dialect: 'sqlite', storage: SOURCE, logging: false });
   try {
     await origen.authenticate();
@@ -92,6 +102,15 @@ async function main() {
     process.exit(1);
   }
 
+  const esquema = await origen.query("SELECT name FROM sqlite_master WHERE type = 'table'", { type: QueryTypes.SELECT });
+  const tablasOrigen = new Set(esquema.map(({ name }) => name));
+  const faltantes = TABLAS_BASE.filter((tabla) => !tablasOrigen.has(tabla));
+  const tablasContables = TABLAS_CONTABLES.filter((tabla) => tablasOrigen.has(tabla));
+  if (faltantes.length || (tablasContables.length > 0 && tablasContables.length !== TABLAS_CONTABLES.length)) {
+    throw new Error('El SQLite de origen no contiene un esquema completo de finanzas personales.');
+  }
+  const orden = [...TABLAS_BASE, ...tablasContables];
+
   await destino.authenticate();
 
   if (FORCE) {
@@ -100,9 +119,9 @@ async function main() {
   } else {
     await destino.sync({ force: false });
     const existentes = await tablasExistentes(destino);
-    for (const tabla of ORDEN) {
+    for (const tabla of [...TABLAS_BASE, ...TABLAS_CONTABLES]) {
       if (existentes.has(tabla) && (await conteo(destino, tabla)) > 0) {
-        console.error(`La tabla "${tabla}" ya contiene datos en MySQL. Ejecute con --force para reemplazarla y evite pérdida de datos.`);
+        console.error(`La tabla "${tabla}" ya contiene datos en MySQL. Seleccione una base vacía para conservar los datos existentes.`);
         process.exit(1);
       }
     }
@@ -111,13 +130,21 @@ async function main() {
   const t = await destino.transaction();
   const reporte = [];
   try {
-    for (const tabla of ORDEN) {
+    for (const tabla of orden) {
       const model = modeloDeTabla(tabla);
       const filas = await origen.query(`SELECT * FROM "${tabla}"`, { type: QueryTypes.SELECT });
       if (filas.length > 0) {
         const normalizadas = filas.map((f) => aCamelCase(f, model));
         // Se preservan los ids explícitos para mantener las relaciones.
-        await model.bulkCreate(normalizadas, { transaction: t });
+        if (tabla === 'cuentas_contables') {
+          // Primero inserta todos los IDs. Una cuenta puede apuntar a un ID posterior.
+          await model.bulkCreate(normalizadas.map((fila) => ({ ...fila, padreId: null })), { transaction: t });
+          for (const { id, padreId } of normalizadas) {
+            if (padreId != null) await model.update({ padreId }, { where: { id }, transaction: t });
+          }
+        } else {
+          await model.bulkCreate(normalizadas, { transaction: t });
+        }
       }
       reporte.push({ tabla, migradas: filas.length });
       console.log(`✔ ${tabla}: ${filas.length} filas`);

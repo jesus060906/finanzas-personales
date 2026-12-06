@@ -8,7 +8,7 @@ arquitectura, el modelo de datos y los endpoints de la API.
 | Capa        | Tecnología                                   | Notas |
 |-------------|----------------------------------------------|-------|
 | Backend     | Node.js + Express 4                          | API REST |
-| Base de datos | SQLite (por defecto, portable) + soporte MySQL | Sequelize 6 + mejor-sqlite3 / mysql2 |
+| Base de datos | SQLite (por defecto, portable) + soporte MySQL | Sequelize 6 + sqlite3 / mysql2 |
 | Auth        | express-session + bcryptjs                   | Sesiones sobre cookies |
 | Frontend    | HTML5 + CSS3 + JavaScript (ES modules)       | SPA ligera sin build, tema financiero |
 | Reportes    | Páginas HTML imprimibles + exportación CSV   | Filtros por criterios |
@@ -78,7 +78,7 @@ Corresponde al conjunto mínimo de datos que el sistema necesita almacenar.
 | CRUD   | /api/catalogos/*        | Tipos egreso, tipos ingreso, renglones, tipos pago, egresos, ingresos |
 | CRUD   | /api/usuarios           | Gestión de usuarios |
 | CRUD   | /api/transacciones      | Registro y listado de transacciones |
-| GET    | /api/cortes/proceso     | Ejecutar corte del mes (con tope de mes previo) |
+| POST   | /api/cortes/proceso     | Ejecutar corte del mes (con tope de mes previo) |
 | GET    | /api/cortes             | Historial de cortes |
 | GET    | /api/reportes/transacciones?params | Consulta por criterios (usuario, fechas, tipo, estado, monto, renglón) |
 | GET    | /api/reportes/corte     | Reporte de corte entre fechas / por usuario |

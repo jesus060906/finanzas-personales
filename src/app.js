@@ -3,6 +3,8 @@
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
+const SequelizeStore = require('connect-session-sequelize')(session.Store);
+const { sequelize } = require('./models');
 const helmet = require('helmet');
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./config/swagger');
@@ -33,8 +35,10 @@ app.use(helmet({
 }));
 app.use(express.json({ limit: '1mb' }));
 
-if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
-  throw new Error('Falta SESSION_SECRET. En producción es obligatorio definirlo en el entorno (no en el código).');
+const produccion = process.env.NODE_ENV === 'production';
+const duracionSesion = 8 * 60 * 60 * 1000;
+if (produccion && (process.env.SESSION_SECRET || '').trim().length < 32) {
+  throw new Error('SESSION_SECRET debe tener al menos 32 caracteres en producción.');
 }
 
 app.use(session({
@@ -42,11 +46,14 @@ app.use(session({
   secret: process.env.SESSION_SECRET || 'finanzas-personales-clave-local-dev',
   resave: false,
   saveUninitialized: false,
+  ...(produccion && {
+    store: new SequelizeStore({ db: sequelize, tableName: 'sesiones', expiration: duracionSesion }),
+  }),
   cookie: {
     httpOnly: true,
     sameSite: 'lax',
-    maxAge: 1000 * 60 * 60 * 8,
-    secure: process.env.COOKIE_SECURE === 'true',
+    maxAge: duracionSesion,
+    secure: produccion || process.env.COOKIE_SECURE === 'true',
   },
 }));
 
