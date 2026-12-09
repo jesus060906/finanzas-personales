@@ -4,14 +4,18 @@ const app = require('./app');
 const { sequelize } = require('./models');
 const { seed } = require('./seed');
 const { prepararAdministrador } = require('./admin-inicial');
+const { prepararValidacion, comprobarBaseValidacion } = require('./validacion-externa');
 
 const PORT = process.env.PORT || 3000;
+const validacionExterna = process.env.FINORA_VALIDACION_EXTERNA === 'true';
 
 async function iniciar() {
+  if (validacionExterna) comprobarBaseValidacion();
   await sequelize.authenticate();
   await sequelize.sync({ alter: false });
   if (process.env.NODE_ENV === 'production') {
     await prepararAdministrador();
+    if (validacionExterna) await prepararValidacion();
   } else {
     await seed();
   }

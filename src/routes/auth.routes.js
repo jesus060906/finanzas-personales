@@ -15,7 +15,12 @@ function crearLimiter(limit = Number(process.env.AUTH_MAX_ATTEMPTS || 30)) {
   });
 }
 
-router.post('/registro', crearLimiter(), ctrl.registro);
+router.post('/registro', (req, res, next) => {
+  if (process.env.FINORA_VALIDACION_EXTERNA === 'true') {
+    return res.status(403).json({ error: 'El registro público está deshabilitado durante la validación.' });
+  }
+  next();
+}, crearLimiter(), ctrl.registro);
 router.post('/login', crearLimiter(), ctrl.login);
 router.post('/logout', ctrl.logout);
 router.get('/me', requireAuth, ctrl.me);

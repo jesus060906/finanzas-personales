@@ -1,0 +1,7 @@
+[build]
+builder = "railpack"
+
+[deploy]
+startCommand = "npm start"
+healthcheckPath = "/login.html"
+healthcheckTimeout = 90
