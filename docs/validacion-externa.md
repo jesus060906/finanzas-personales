@@ -71,5 +71,6 @@ Al terminar, cierra la sesión. Envía el enlace y las credenciales de forma ind
 | `src/server.js` | Comprueba la configuración y prepara datos ficticios antes de aceptar tráfico. |
 | `src/validacion-externa.js` | Inicializa cuentas independientes, catálogos y saldos ficticios en una transacción. Conserva los movimientos al reiniciar. |
 | `src/routes/auth.routes.js` | Deshabilita el registro público durante el protocolo. |
+| `public/login.html` | Retira la lista de cuentas de demostración local de la pantalla de acceso de esta rama. |
 | `.env.example` | Documenta las variables de validación con valores de contraseña vacíos. |
 | `docs/validacion-externa.md` | Describe el alojamiento, la entrega de acceso y el cierre. |
